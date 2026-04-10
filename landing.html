@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clipper — YouTube Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #090909;
+    --surface: #131313;
+    --surface2: #1c1c1c;
+    --border: #272727;
+    --accent: #ff3c3c;
+    --accent2: #ff7043;
+    --text: #f0f0f0;
+    --muted: #555;
+    --muted2: #888;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 64px 64px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* hero glow */
+  .glow {
+    position: absolute;
+    top: -180px; left: 50%; transform: translateX(-50%);
+    width: 900px; height: 600px;
+    background: radial-gradient(ellipse, rgba(255,60,60,0.15) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.4rem 2.5rem;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    background: rgba(9,9,9,0.7);
+    position: sticky; top: 0;
+  }
+
+  .nav-logo {
+    font-size: 1.3rem; font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, #fff, var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .nav-links { display: flex; gap: 2rem; }
+  .nav-links a {
+    font-family: 'DM Mono', monospace; font-size: 0.8rem;
+    color: var(--muted2); text-decoration: none; transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 7rem 1.5rem 5rem;
+    overflow: hidden;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: var(--accent); border: 1px solid rgba(255,60,60,0.25);
+    padding: 5px 14px; border-radius: 999px;
+    margin-bottom: 1.5rem; letter-spacing: 0.1em;
+    background: rgba(255,60,60,0.06);
+    animation: fadeUp 0.5s ease both;
+  }
+
+  h1 {
+    font-size: clamp(4rem, 14vw, 9rem);
+    font-weight: 800; line-height: 0.9;
+    letter-spacing: -5px;
+    background: linear-gradient(160deg, #ffffff 40%, #ff7043 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 1.5rem;
+    animation: fadeUp 0.5s 0.05s ease both;
+  }
+
+  .hero-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem; color: var(--muted2);
+    max-width: 440px; margin: 0 auto 2.5rem;
+    line-height: 1.8;
+    animation: fadeUp 0.5s 0.1s ease both;
+  }
+
+  .hero-btns {
+    display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+    animation: fadeUp 0.5s 0.15s ease both;
+  }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white; text-decoration: none;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem;
+    padding: 0.9rem 1.8rem; border-radius: 12px; border: none; cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: transparent; color: var(--muted2);
+    text-decoration: none;
+    font-family: 'DM Mono', monospace; font-size: 0.82rem;
+    padding: 0.9rem 1.4rem; border-radius: 12px;
+    border: 1px solid var(--border);
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--muted2); color: var(--text); }
+
+  /* ── PREVIEW WINDOW ── */
+  .window-wrap {
+    position: relative; z-index: 1;
+    max-width: 680px; margin: 0 auto;
+    padding: 0 1.5rem 5rem;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .window {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
+  }
+
+  .window-bar {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .win-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .win-dot.r { background: #ff5f57; }
+  .win-dot.y { background: #febc2e; }
+  .win-dot.g { background: #28c840; }
+
+  .window-title {
+    font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    color: var(--muted); margin-left: auto; margin-right: auto;
+    transform: translateX(-20px);
+  }
+
+  .window-body { padding: 1.5rem; }
+
+  /* fake UI inside window */
+  .fake-url-bar {
+    display: flex; gap: 8px; margin-bottom: 1rem;
+  }
+  .fake-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.65rem 0.9rem;
+    font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--muted2);
+  }
+  .fake-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.65rem 1rem;
+    font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--muted2);
+  }
+  .fake-thumb {
+    display: flex; gap: 1rem; align-items: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0.9rem; margin-bottom: 1rem;
+  }
+  .fake-thumb-img {
+    width: 96px; height: 54px; background: #2a2a2a;
+    border-radius: 6px; flex-shrink: 0;
+    background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+  }
+  .fake-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
+  .fake-meta { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted2); }
+  .fake-q { display: flex; gap: 6px; margin-bottom: 1rem; }
+  .fake-q span {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 14px;
+    font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted2);
+  }
+  .fake-q span.active {
+    background: rgba(255,60,60,0.1); border-color: var(--accent); color: var(--accent);
+  }
+  .fake-dl-btn {
+    width: 100%; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px; padding: 0.85rem;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.88rem;
+    color: white; text-align: center;
+  }
+
+  /* ── FEATURES ── */
+  .section {
+    position: relative; z-index: 1;
+    max-width: 900px; margin: 0 auto;
+    padding: 4rem 1.5rem;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 0.8rem;
+  }
+
+  .section h2 {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 800; letter-spacing: -1.5px;
+    margin-bottom: 3rem;
+  }
+
+  .features {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+  }
+
+  .feature {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.4rem;
+    transition: border-color 0.2s;
+  }
+  .feature:hover { border-color: var(--muted); }
+
+  .feature-icon {
+    font-size: 1.6rem; margin-bottom: 0.8rem;
+  }
+
+  .feature h3 {
+    font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem;
+  }
+
+  .feature p {
+    font-family: 'DM Mono', monospace; font-size: 0.78rem;
+    color: var(--muted2); line-height: 1.7;
+  }
+
+  /* ── HOW TO ── */
+  .steps { display: flex; flex-direction: column; gap: 1px; }
+
+  .step {
+    display: flex; align-items: flex-start; gap: 1.2rem;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 1.2rem 1.4rem;
+  }
+  .step:first-child { border-radius: 14px 14px 0 0; }
+  .step:last-child { border-radius: 0 0 14px 14px; }
+
+  .step-num {
+    font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    color: var(--accent); background: rgba(255,60,60,0.1);
+    border: 1px solid rgba(255,60,60,0.2);
+    width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 2px;
+  }
+
+  .step h4 { font-size: 0.92rem; font-weight: 700; margin-bottom: 3px; }
+  .step p { font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--muted2); line-height: 1.6; }
+  .step code {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 6px;
+    font-size: 0.78rem; color: #4fc3f7;
+  }
+
+  /* ── DOWNLOAD CTA ── */
+  .cta {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 5rem 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .cta h2 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800; letter-spacing: -2px; margin-bottom: 0.8rem;
+  }
+
+  .cta p {
+    font-family: 'DM Mono', monospace; font-size: 0.82rem;
+    color: var(--muted2); margin-bottom: 2rem;
+  }
+
+  .version-info {
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: var(--muted); margin-top: 1rem;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.8rem 2.5rem;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted);
+    position: relative; z-index: 1;
+    flex-wrap: wrap; gap: 1rem;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">▶ Clipper</div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#anleitung">Anleitung</a>
+    <a href="#download">Download</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="glow"></div>
+  <div class="hero-badge">v1.0 — Windows App</div>
+  <h1>Clipper</h1>
+  <p class="hero-sub">YouTube Videos als MP4 oder MP3 herunterladen.<br>
+  Kostenlos. Kein Account. Keine Werbung.</p>
+  <div class="hero-btns">
+    <a href="#download" class="btn-primary">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Jetzt herunterladen
+    </a>
+    <a href="#anleitung" class="btn-ghost">Anleitung ansehen →</a>
+  </div>
+</section>
+
+<!-- APP PREVIEW -->
+<div class="window-wrap">
+  <div class="window">
+    <div class="window-bar">
+      <div class="win-dot r"></div>
+      <div class="win-dot y"></div>
+      <div class="win-dot g"></div>
+      <div class="window-title">Clipper — YouTube Downloader</div>
+    </div>
+    <div class="window-body">
+      <div class="fake-url-bar">
+        <div class="fake-input">https://youtube.com/watch?v=dQw4w9WgXcQ</div>
+        <div class="fake-btn">Info</div>
+      </div>
+      <div class="fake-thumb">
+        <div class="fake-thumb-img">▶</div>
+        <div>
+          <div class="fake-title">Rick Astley — Never Gonna Give You Up</div>
+          <div class="fake-meta">Rick Astley · 3:33 · 1.5B Aufrufe</div>
+        </div>
+      </div>
+      <div class="fake-q">
+        <span>Best</span>
+        <span class="active">1080p</span>
+        <span>720p</span>
+        <span>480p</span>
+        <span>MP3</span>
+      </div>
+      <div class="fake-dl-btn">⬇ Download starten</div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="section-label">Features</div>
+  <h2>Alles drin,<br>nichts unnötiges.</h2>
+  <div class="features">
+    <div class="feature">
+      <div class="feature-icon">🎬</div>
+      <h3>MP4 bis 1080p</h3>
+      <p>Videos in bester Qualität — Best, 1080p, 720p oder 480p wählbar.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🎵</div>
+      <h3>MP3 Export</h3>
+      <p>Nur den Ton wollen? Einfach MP3 auswählen und fertig.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">⚡</div>
+      <h3>Schnell</h3>
+      <p>Nutzt yt-dlp — das schnellste YouTube Download-Tool überhaupt.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🖥</div>
+      <h3>Natives UI</h3>
+      <p>Keine Browser nötig. Echte Windows App mit dunklem Design.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">📁</div>
+      <h3>Auto-Ordner</h3>
+      <p>Downloads landen automatisch in Downloads/YT-Downloads/.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🔓</div>
+      <h3>Open Source</h3>
+      <p>Kein Tracking, keine Werbung, kein Bullshit. Einfach nur funktioniert.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW TO -->
+<section class="section" id="anleitung">
+  <div class="section-label">Anleitung</div>
+  <h2>In 3 Schritten<br>loslegen.</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">01</div>
+      <div>
+        <h4>Python installieren</h4>
+        <p>Falls noch nicht vorhanden: <a href="https://python.org" style="color:#4fc3f7;text-decoration:none">python.org</a> → Download → installieren. Beim Setup "Add to PATH" anhaken!</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <div>
+        <h4>App herunterladen & starten</h4>
+        <p><code>ytdl_app.py</code> herunterladen und per Doppelklick starten. Fehlende Pakete werden automatisch installiert.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <div>
+        <h4>Optional: .exe bauen</h4>
+        <p>Mit <code>build_exe.bat</code> einmalig eine echte .exe erstellen — dann kein Python mehr nötig.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DOWNLOAD CTA -->
+<section class="cta" id="download">
+  <h2>Kostenlos<br>herunterladen.</h2>
+  <p>Windows · Python 3.8+ · ~50KB</p>
+  <div class="hero-btns">
+    <a href="ytdl_app.py" download class="btn-primary">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      ytdl_app.py herunterladen
+    </a>
+    <a href="build_exe.bat" download class="btn-ghost">build_exe.bat ↓</a>
+  </div>
+  <div class="version-info">v1.0 · powered by yt-dlp</div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span>▶ Clipper — YouTube Downloader</span>
+  <span>Powered by yt-dlp · Python · customtkinter</span>
+</footer>
+
+</body>
+</html>
